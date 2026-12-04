@@ -1,0 +1,12 @@
+{
+  "mc_dir": "/media/mustakim/Volume/.minecraft",
+  "username": "Anikthedev",
+  "ram_gb": "4",
+  "jvm_args": "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions",
+  "show_snapshots": false,
+  "bg_image": "",
+  "theme": "Dirt",
+  "java_path": "",
+  "use_custom_jvm": true,
+  "opacity": 1.0
+}

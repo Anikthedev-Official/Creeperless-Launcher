@@ -1,0 +1,473 @@
+import os
+import inspect
+import threading
+import tkinter as tk
+from tkinter import messagebox
+import customtkinter as ctk
+import mc_core
+import utils.versionutils.get_version as version_util
+import utils.versionutils.install_version_util as version_util2
+import utils.configutils.configutil as config_util
+import utils.LPUtil.LauncherProfileUtil as lp_util
+import utils.getutil.getutil as get_util
+
+from helpers import process_helper, download_helper, java_helper
+from helpers.background import Background
+from helpers.dock import Dock
+from helpers.window_chrome import WindowChrome
+from helpers.theme import (
+    BG_DARK, BG_PANEL, BG_INPUT, ACCENT, ACCENT_FG, ACCENT_HOVER,
+    NAV_BG, NAV_BTN, NAV_FG, BORDER,
+    WIN_W, WIN_H, MIN_W, MIN_H, TB_H, setup_styles
+)
+from helpers.tabs.news_tab import NewsTab
+from helpers.tabs.profiles_tab import ProfilesTab
+from helpers.tabs.console_tab import ConsoleTab
+from helpers.tabs.settings_tab import SettingsTab
+
+
+class MCLauncherGUI:
+    def __init__(self, root):
+        self.root = root
+        self.root.withdraw()   # build hidden, so the system title bar can be removed before it shows
+        self.root.title("CreeperLess Launcher")
+        self.root.geometry(f"{WIN_W}x{WIN_H}")
+        self.root.minsize(MIN_W, MIN_H)
+        self.root.resizable(True, True)
+        self.root.configure(fg_color=BG_DARK)
+
+        self.cfg = config_util.load_launcher_config()
+        self.script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        # set CREEPERLESS_NATIVE=1 to keep the normal system title bar ugh i sound ai ai 
+        self.use_chrome = bool(self.cfg.get("custom_titlebar", True)) and not os.environ.get("CREEPERLESS_NATIVE")
+
+        self.manifest_versions = []
+        self.news_items = []
+        self.is_busy = False
+        self.game_running = False
+        self.cancelled = False
+        self.installing = False
+        self.install_cancelled = False
+        self.panel_open = True
+        self.active_tab = "news"
+        self._last_tab = "news"
+
+        setup_styles()
+        self._build_ui()
+        self.apply_opacity(self.cfg.get("opacity", 0.95))
+        self.root.bind("<Escape>", lambda e: self._hide_panel() if self.panel_open else None)
+        self.background.load_saved(self.cfg, self.script_dir)
+        self.refresh_installed()
+        self.profiles_tab.refresh()
+
+        threading.Thread(target=self._load_manifest, daemon=True).start()
+        threading.Thread(target=self._load_news, daemon=True).start()
+
+        self._start_chrome()
+
+    # this was a beutiful ui comment but NO IM NOT GOIGN TTO BE AI LIKE
+    def _build_ui(self):
+        # everything lives in `boxy` so a titlle bar above it just shifts it down maybe
+        self.body = tk.Frame(self.root, bg=BG_DARK)
+        self.body.place(x=0, y=0, relwidth=1, relheight=1)
+
+        self.bg_canvas = tk.Canvas(self.body, bg=BG_DARK, highlightthickness=0)
+        self.bg_canvas.place(x=0, y=0, relwidth=1, relheight=1)
+        bg_image_id = self.bg_canvas.create_image(0, 0, anchor="nw")
+        self.background = Background(self.bg_canvas, bg_image_id)
+
+        title = "CREEPERLESS LAUNCHER"
+        subtitle = "Minecraft: Java Edition Launcher"
+        self.bg_canvas.create_text(22, 23, text=title, anchor="w", fill="#000000", font=("Monospace", 17, "bold"))
+        self.bg_canvas.create_text(20, 21, text=title, anchor="w", fill="#ffffff", font=("Monospace", 17, "bold"))
+        self.bg_canvas.create_text(21, 44, text=subtitle, anchor="w", fill="#000000", font=("Monospace", 9, "bold"))
+        self.bg_canvas.create_text(20, 43, text=subtitle, anchor="w", fill="#e0e0e0", font=("Monospace", 9, "bold"))
+
+        nav_bar = ctk.CTkFrame(
+            self.body, fg_color=NAV_BG, corner_radius=12, border_width=1, border_color=BORDER
+        )
+        nav_bar.place(relx=1.0, x=-20, y=13, anchor="ne")
+
+        self.toggle_btn = ctk.CTkButton(
+            nav_bar, text="✕", width=34, height=28, corner_radius=8,
+            fg_color=NAV_BTN, hover_color=ACCENT, text_color=NAV_FG,
+            font=("Sans", 12, "bold"), command=self.toggle_panel
+        )
+        self.toggle_btn.pack(side="left", padx=(6, 8), pady=5)
+
+        self.nav_buttons = {}
+        for tab_id, label in [("news", "News"), ("profiles", "Installations"), ("log", "Console"), ("settings", "Settings")]:
+            btn = ctk.CTkButton(
+                nav_bar, text=label, width=80, height=28, corner_radius=8,
+                fg_color=NAV_BTN, hover_color=BG_INPUT, text_color=NAV_FG,
+                font=("Sans", 12, "bold"),
+                command=lambda t=tab_id: self.switch_tab(t, toggle=True)
+            )
+            btn.pack(side="left", padx=3, pady=5)
+            self.nav_buttons[tab_id] = btn
+
+        # solid panel for buttonssssssssssssssssssss ugh
+        self.center = tk.Frame(self.body, bg=BG_PANEL, padx=12, pady=10, highlightthickness=1, highlightbackground=BORDER)
+
+        self.dock = Dock(self.body, self)
+        self.news_tab = NewsTab(self.body, self)          
+        self.profiles_tab = ProfilesTab(self.center, self)
+        self.console_tab = ConsoleTab(self.center)
+        self.settings_tab = SettingsTab(self.center, self)
+        self.tabs = {
+            "profiles": self.profiles_tab,
+            "log": self.console_tab,
+            "settings": self.settings_tab,
+        }
+        self.background.on_change = self.news_tab.refresh_glass
+
+        self.dock.place(x=0, rely=1.0, anchor="sw", relwidth=1)
+        self.dock.bind("<Configure>", self._fit_center, add="+")
+        self.body.bind("<Configure>", self._on_body_resize)
+        self.switch_tab("news")
+        self.root.after(50, self._fit_center)
+        self.chrome = WindowChrome(self.root, self.root.title(), (MIN_W, MIN_H))
+
+    # tity bar stuff
+    def _start_chrome(self):
+        """Hide the system title bar while the window is still hidden, then show it."""
+        # fallbacks if the clean method fails; add override with CREEPERLESS_OVERRIDE=1 bleh bleh bleh
+        self._chrome_modes = ["splash"] + (["override"] if os.environ.get("CREEPERLESS_OVERRIDE") else [])
+        if self.use_chrome:
+            try:
+                self.chrome.enable("motif")
+            except Exception as e:
+                self.chrome.why = str(e)
+        self.root.deiconify()
+        if self.use_chrome:
+            self.root.after(400, self._verify_chrome)
+
+    def _verify_chrome(self):
+        """Show our bar only once the system confirms its own bar is gone."""
+        top = self.chrome.frame_top()
+        if top <= 8:
+            self.chrome.show()
+            self.body.place(x=0, y=TB_H, relwidth=1, relheight=1, height=-TB_H)
+            self.root.minsize(MIN_W, MIN_H + TB_H)
+            self.root.after(80, self._fit_center)
+            if self.chrome.mode in ("splash", "override"):
+                self.log(f"[Window] Custom title bar active ({self.chrome.mode} mode: no minimise button)")
+            return
+        if self._chrome_modes:
+            mode = self._chrome_modes.pop(0)
+            self.log(f"[Window] System bar still there, trying '{mode}' mode...")
+            self.chrome.enable(mode)
+            self.root.after(500, self._verify_chrome)
+            return
+        why = self.chrome.why or f"the system still draws a {top}px title bar"
+        self.log(f"[Window] Keeping the system title bar: {why}")
+        self.dock.set_status("Using the system title bar, see Console tab")
+
+    # laylayt (layout) stuff
+    def _on_body_resize(self, event):
+        if event.widget is not self.body:   # ignore child support events
+            return
+        self._fit_center()
+        self.background.on_resize()
+
+    def _panel(self):
+        return self.news_tab if self.active_tab == "news" else self.center
+
+    def _fit_center(self, _event=None):
+        """Dock shrinks/grows, the open panel fills whatever is left."""
+        if not self.panel_open:
+            return
+        body_h = self.body.winfo_height()
+        if body_h < 100:   # not drawn yet
+            body_h = WIN_H
+        h = max(150, body_h - self.dock.winfo_reqheight() - 17 - 64)
+        self._panel().place_configure(height=h)
+
+ 
+    def toggle_panel(self):
+        if self.panel_open:
+            self._hide_panel()
+            return
+        tab = self._last_tab
+        if tab == "news" and not self.nav_buttons["news"].winfo_ismapped():
+            tab = "profiles"
+        self.switch_tab(tab)
+
+        def _style_nav(self, active):
+         for tid, btn in self.nav_buttons.items():
+            if tid == active:
+                btn.configure(fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=ACCENT_FG)
+            else:
+                btn.configure(fg_color=NAV_BTN, hover_color=BG_INPUT, text_color=NAV_FG)
+
+    def _style_nav(self, active):
+        for tid, btn in self.nav_buttons.items():
+            if tid == active:
+                btn.configure(fg_color=ACCENT, hover_color=ACCENT_HOVER, text_color=ACCENT_FG)
+            else:
+                btn.configure(fg_color=NAV_BTN, hover_color=BG_INPUT, text_color=NAV_FG)
+
+    def _hide_panel(self):
+        """Hide the panel so the wallpaper shows."""
+        self.panel_open = False
+        self.active_tab = None
+        self.center.place_forget()
+        self.news_tab.place_forget()
+        self.toggle_btn.configure(text="☰")
+        self._style_nav(None)
+
+    def switch_tab(self, tab_id, toggle=False):
+        if toggle and self.panel_open and self.active_tab == tab_id:
+            self._hide_panel()
+            return
+        self.panel_open = True
+        self.active_tab = tab_id
+        self._last_tab = tab_id
+        self.toggle_btn.configure(text="✕")
+        self._style_nav(tab_id)
+
+        if tab_id == "news":
+            self.center.place_forget()
+            self.news_tab.place(x=20, y=64, relwidth=1, width=-40, height=300)
+            self._fit_center()
+            self.root.after(30, self.news_tab.refresh_glass)
+        else:
+            self.news_tab.place_forget()
+            self.center.place(x=20, y=64, relwidth=1, width=-40, height=300)
+            for frame in self.tabs.values():
+                frame.pack_forget()
+            self.tabs[tab_id].pack(fill="both", expand=True)
+            self._fit_center()
+    def apply_opacity(self, value):
+        try:
+            self.root.attributes("-alpha", max(0.5, min(1.0, float(value))))
+        except (tk.TclError, ValueError):
+            pass
+
+    # ================= thread-safe helpers =================
+    def log(self, msg):
+        self.root.after(0, lambda: self.console_tab.append(msg))
+
+    def set_progress(self, val, maximum=100, status_text=None):
+        self.root.after(0, lambda: self.dock.set_progress(val, maximum, status_text))
+
+    def set_busy(self, busy, status_text=None):
+        self.is_busy = busy
+        self.root.after(0, lambda: self.dock.set_busy(busy, status_text))
+
+    # ================= state refresh =================
+    def refresh_installed(self):
+        mc_dir = self.cfg["mc_dir"]
+        versions = version_util.get_installed_versions(mc_dir)
+        dock = self.dock
+        dock.installed_combo["values"] = versions
+        active = lp_util.get_selected_profile_version(mc_dir)
+        if active and active in versions:
+            dock.installed_var.set(active)
+        elif versions and dock.installed_var.get() not in versions:
+            dock.installed_var.set(versions[0])
+        elif not versions:
+            dock.installed_var.set("")
+        self.sync_active_icon()
+
+    def sync_active_icon(self):
+        ver = self.dock.installed_var.get().strip()
+        data = config_util.load_launcher_profiles(self.cfg["mc_dir"])
+        icon_str = "Diamond_Block" if "optifine" in ver.lower() else "Grass"
+        for prof in data.get("profiles", {}).values():
+            if prof.get("lastVersionId") == ver:
+                icon_str = prof.get("icon", icon_str)
+                break
+        self.dock.set_icon(icon_str)
+
+    def _update_remote_dropdown(self):
+        show_all = self.cfg.get("show_snapshots", False)
+        items = [v["id"] for v in self.manifest_versions if show_all or v.get("type") == "release"]
+        self.dock.remote_combo["values"] = items
+        if items and self.dock.remote_var.get() not in items:
+            self.dock.remote_var.set(items[0])
+
+    def on_settings_saved(self, new_dir):
+        self._update_remote_dropdown()
+        self.refresh_installed()
+        self.profiles_tab.refresh()
+        self.dock.set_status(f"Settings saved — using {new_dir}")
+
+    # ================= remote data =================
+    def _load_manifest(self):
+        try:
+            self.manifest_versions = get_util.get_manifest()
+            self.root.after(0, self._update_remote_dropdown)
+        except Exception as e:
+            self.log(f"[Manifest Error] {e}")
+
+    def _load_news(self):
+        show_snaps = bool(self.cfg.get("show_snapshots", False))
+        try:
+            items = get_util.get_minecraft_news(limit=120, include_snapshots=show_snaps)
+            if not items:
+                raise RuntimeError("empty news feed")
+            self.news_items = items
+            self.root.after(0, lambda: self._show_news_tab(items))
+        except Exception as e:
+            self.log(f"[News Error] {e}")
+            self.root.after(0, self._hide_news_tab)
+
+    def _show_news_tab(self, items):
+        self.nav_buttons["news"].pack(side="left", padx=2, before=self.nav_buttons["profiles"])
+        self.news_tab.populate(items)
+
+    def _hide_news_tab(self):
+        """No internet: drop the News button, and the panel too if News was open."""
+        self.nav_buttons["news"].pack_forget()
+        if self.active_tab == "news":
+            self._hide_panel()
+
+    # ================= install (with cancel) =================
+    def on_install_click(self):
+        if self.installing:
+            self.cancel_install()
+        else:
+            self.start_install()
+
+    def cancel_install(self):
+        self.install_cancelled = True
+        download_helper.CANCEL.set()
+        self.log("[Cancel] Cancelling install...")
+        self.dock.status_label.configure(text="Cancelling...")
+        process_helper.kill_children()  # also stops the OptiFine java installer
+
+    def _begin_install(self):
+        download_helper.CANCEL.clear()
+        self.install_cancelled = False
+        self.installing = True
+        self.root.after(0, lambda: self.dock.set_install_mode(True))
+
+    def _end_install(self):
+        self.installing = False
+        self.root.after(0, lambda: self.dock.set_install_mode(False))
+
+    def start_install(self):
+        if self.is_busy:
+            return
+        ver_id = self.dock.remote_var.get().strip()
+        if ver_id:
+            threading.Thread(target=self._run_install, args=(ver_id,), daemon=True).start()
+
+    def _run_install(self, ver_id):
+        mc_dir = self.cfg["mc_dir"]
+        self.set_busy(True, f"Installing Minecraft {ver_id}...")
+        self._begin_install()
+        self.set_progress(0, 100, f"Fetching metadata for {ver_id}...")
+        try:
+            version_util2.install_version(
+                ver_id, mc_dir=mc_dir, log_cb=self.log,
+                progress_cb=lambda d, t: self.set_progress(d, t, f"Downloading {ver_id}...")
+            )
+            self.set_progress(1, 1, f"Installed {ver_id}!")
+            self.root.after(0, self.refresh_installed)
+            self.root.after(0, self.profiles_tab.refresh)
+            msg = f"Ready — {ver_id} installed"
+        except Exception as e:
+            if self.install_cancelled:
+                self.log("[Cancel] Install cancelled. Click INSTALL to resume.")
+                msg = "Install cancelled"
+            else:
+                self.log(f"[Install Error] {e}")
+                msg = "Install failed — check Console tab"
+        finally:
+            self._end_install()
+        self.set_busy(False, msg)
+
+    def start_optifine_install(self):
+        if self.is_busy:
+            return
+        ver_id = self.dock.remote_var.get().strip()
+        if not ver_id:
+            messagebox.showwarning("Select Version", "Select a Minecraft version in the Vanilla dropdown first.")
+            return
+        self.switch_tab("log")
+        threading.Thread(target=self._run_optifine, args=(ver_id,), daemon=True).start()
+
+    def _run_optifine(self, ver_id):
+        mc_dir = self.cfg["mc_dir"]
+        self.set_busy(True, f"Auto-downloading OptiFine for {ver_id}...")
+        self._begin_install()
+        self.set_progress(0, 100, f"Checking optifine.net for {ver_id}...")
+        try:
+            version_util2.download_and_install_optifine(
+                ver_id, mc_dir=mc_dir, log_cb=self.log,
+                progress_cb=lambda d, t: self.set_progress(d, t, f"Downloading base {ver_id} files...")
+            )
+            self.set_progress(1, 1, f"OptiFine {ver_id} installed!")
+            self.root.after(0, self.refresh_installed)
+            self.root.after(0, self.profiles_tab.refresh)
+            msg = f"Ready — OptiFine {ver_id} installed"
+        except Exception as e:
+            if self.install_cancelled:
+                self.log("[Cancel] OptiFine install cancelled.")
+                msg = "Install cancelled"
+            else:
+                self.log(f"[OptiFine Error] {e}")
+                msg = "OptiFine install failed — check Console"
+        finally:
+            self._end_install()
+        self.set_busy(False, msg)
+
+    # ================= launch / stop =================
+    def on_play_click(self):
+        if self.game_running:
+            self.cancel_game()
+        else:
+            self.start_launch()
+
+    def start_launch(self):
+        if self.is_busy:
+            return
+        ver_id = self.dock.installed_var.get().strip()
+        if not ver_id:
+            messagebox.showwarning("Select Version", "Pick an installed version first.")
+            return
+        user = self.dock.user_var.get().strip() or self.cfg.get("username", "Anikthedev")
+        self.cfg["username"] = user
+        config_util.save_launcher_config(self.cfg)
+
+        self.switch_tab("log")
+        threading.Thread(target=self._run_launch, args=(ver_id, user), daemon=True).start()
+
+    def cancel_game(self):
+        self.cancelled = True
+        self.log("[Cancel] Stopping game...")
+        if not process_helper.kill_children():
+            self.log("[Cancel] No running game process found.")
+
+    def _run_launch(self, ver_id, user):
+        mc_dir = self.cfg["mc_dir"]
+        ram = self.cfg.get("ram_gb", "4")
+        jvm = java_helper.effective_jvm_args(self.cfg)
+        java = java_helper.resolve(self.cfg.get("java_path", ""))
+
+        self.cancelled = False
+        self.game_running = True
+        self.set_busy(True, f"Running Minecraft {ver_id}...")
+        self.root.after(0, lambda: self.dock.set_play_mode(True))
+        try:
+            kwargs = dict(username=user, ram_gb=ram, mc_dir=mc_dir, extra_jvm_args=jvm, log_cb=self.log)
+            if "java_path" in inspect.signature(mc_core.launch_game).parameters:
+                kwargs["java_path"] = java
+                self.log(f"[Java] {java}")
+            else:
+                self.log("[Warn] mc_core.launch_game has no java_path param, using default java")
+            mc_core.launch_game(ver_id, **kwargs)
+            self.root.after(0, self.profiles_tab.refresh)
+            if self.cancelled:
+                self.log("[Cancel] Game stopped.")
+        except Exception as e:
+            if self.cancelled:
+                self.log("[Cancel] Game stopped.")
+            else:
+                self.log(f"[Launch Error] {e}")
+        finally:
+            self.game_running = False
+            self.set_busy(False, "Ready")
+            self.root.after(0, lambda: self.dock.set_play_mode(False))
