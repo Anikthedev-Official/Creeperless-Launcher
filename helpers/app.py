@@ -34,7 +34,7 @@ class MCLauncherGUI:
         self.root.geometry(f"{WIN_W}x{WIN_H}")
         self.root.minsize(MIN_W, MIN_H)
         self.root.resizable(True, True)
-        self.root.configure(fg_color=BG_DARK)
+        self.root.configure(bg=BG_DARK)
 
         self.cfg = config_util.load_launcher_config()
         self.script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -178,7 +178,7 @@ class MCLauncherGUI:
         if not self.panel_open:
             return
         body_h = self.body.winfo_height()
-        if body_h < 100:   # not drawn yet
+        if body_h < 100:   # not drawn yet or idk
             body_h = WIN_H
         h = max(150, body_h - self.dock.winfo_reqheight() - 17 - 64)
         self._panel().place_configure(height=h)
@@ -244,7 +244,7 @@ class MCLauncherGUI:
         except (tk.TclError, ValueError):
             pass
 
-    # ================= thread-safe helpers =================
+    # jsut to be fucking safe shut up copilot i dont want your ai sugesstions
     def log(self, msg):
         self.root.after(0, lambda: self.console_tab.append(msg))
 
@@ -255,7 +255,7 @@ class MCLauncherGUI:
         self.is_busy = busy
         self.root.after(0, lambda: self.dock.set_busy(busy, status_text))
 
-    # ================= state refresh =================
+    # refresh ===(=====>
     def refresh_installed(self):
         mc_dir = self.cfg["mc_dir"]
         versions = version_util.get_installed_versions(mc_dir)
@@ -293,7 +293,7 @@ class MCLauncherGUI:
         self.profiles_tab.refresh()
         self.dock.set_status(f"Settings saved — using {new_dir}")
 
-    # ================= remote data =================
+    # data became remote 
     def _load_manifest(self):
         try:
             self.manifest_versions = get_util.get_manifest()
@@ -323,7 +323,7 @@ class MCLauncherGUI:
         if self.active_tab == "news":
             self._hide_panel()
 
-    # ================= install (with cancel) =================
+    # WHO WANTS A COMMENT OF CANCEL AND INSTALL BUTTON!
     def on_install_click(self):
         if self.installing:
             self.cancel_install()
@@ -335,7 +335,8 @@ class MCLauncherGUI:
         download_helper.CANCEL.set()
         self.log("[Cancel] Cancelling install...")
         self.dock.status_label.configure(text="Cancelling...")
-        process_helper.kill_children()  # also stops the OptiFine java installer
+        process_helper.kill_children()  
+# also stops the OptiFine java installer WHYYYYYYYYYYYYYYYYYYYYYYYYYYYYy
 
     def _begin_install(self):
         download_helper.CANCEL.clear()
@@ -414,7 +415,7 @@ class MCLauncherGUI:
             self._end_install()
         self.set_busy(False, msg)
 
-    # ================= launch / stop =================
+
     def on_play_click(self):
         if self.game_running:
             self.cancel_game()

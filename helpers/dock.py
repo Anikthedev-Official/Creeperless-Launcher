@@ -30,7 +30,7 @@ class Dock(ctk.CTkFrame):
         self.after(30, self._animate)
         self.after(1000, self._tick)
 
-    # ---------- small factories ----------
+
     def _column(self, parent, title):
         col = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
         ctk.CTkLabel(
@@ -48,14 +48,14 @@ class Dock(ctk.CTkFrame):
             dropdown_hover_color=ACCENT, dropdown_font=("Monospace", 12)
         )
 
-    # ---------- build ----------
+
     def _build(self):
         app = self.app
 
         self.inner = ctk.CTkFrame(self, fg_color="transparent", corner_radius=0)
         self.inner.pack(fill="x", padx=16, pady=12)
 
-        # progress area (packed only when needed)
+
         self.prog_box = ctk.CTkFrame(self.inner, fg_color="transparent", corner_radius=0)
         prog_row = ctk.CTkFrame(self.prog_box, fg_color="transparent", corner_radius=0)
         prog_row.pack(fill="x", pady=(0, 4))
@@ -68,7 +68,7 @@ class Dock(ctk.CTkFrame):
         )
         self.xp_bar.set(0)
 
-        # controls (always visible)
+
         self.ctrl = ctk.CTkFrame(self.inner, fg_color="transparent", corner_radius=0)
         self.ctrl.pack(fill="x")
         ctrl = self.ctrl
@@ -81,7 +81,7 @@ class Dock(ctk.CTkFrame):
             border_width=0, fg_color=BG_INPUT, text_color=FG_TEXT, font=("Monospace", 12)
         ).pack(pady=(2, 0))
 
-        # installed profile: stretches
+
         c2 = self._column(ctrl, "INSTALLED PROFILE")
         c2.pack(side="left", fill="x", expand=True, padx=(0, 10))
         prof_row = ctk.CTkFrame(c2, fg_color="transparent", corner_radius=0)
@@ -100,7 +100,7 @@ class Dock(ctk.CTkFrame):
         )
         self.launch_btn.pack(side="left", anchor="s", padx=(0, 14))
 
-        # vanilla version: stretches
+
         c4 = self._column(ctrl, "VANILLA")
         c4.pack(side="left", fill="x", expand=True, padx=(0, 10))
         self.remote_var = tk.StringVar()
@@ -121,7 +121,6 @@ class Dock(ctk.CTkFrame):
         )
         self.of_btn.pack(side="left", anchor="s")
 
-    # ---------- show / hide the progress area ----------
     def _set_area(self, row, bar):
         """row: show the status row. bar: also show percent + bar."""
         if not row:
@@ -150,7 +149,7 @@ class Dock(ctk.CTkFrame):
         self._cancel_hide()
         self._hide_job = self.after(delay, lambda: self._set_area(False, False))
 
-    # ---------- state helpers ----------
+
     def set_status(self, text):
         self.status_label.configure(text=text)
         self._set_area(True, self._bar_visible)
@@ -160,7 +159,7 @@ class Dock(ctk.CTkFrame):
         now = time.time()
         self._cancel_hide()
         self._set_area(True, True)
-        if val < self._val or maximum != self._max:  # new task
+        if val < self._val or maximum != self._max: 
             self._samples = []
             self._shown = 0.0
             self._t_start = now
@@ -225,7 +224,7 @@ class Dock(ctk.CTkFrame):
     def set_busy(self, busy, status_text=None):
         state = "disabled" if busy else "normal"
         self.launch_btn.configure(state=state)
-        if not self._install_mode:  # keep CANCEL clickable
+        if not self._install_mode:
             self.install_btn.configure(state=state)
         self.of_btn.configure(state=state)
         if status_text:

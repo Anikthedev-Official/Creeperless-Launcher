@@ -12,9 +12,9 @@ class Background:
         self.canvas = canvas
         self.image_id = image_id
         self.photo = None
-        self.on_change = None   # called whenever the wallpaper is redrawn
-        self._src = None        # original image
-        self._full = None       # rendered window-sized image (PIL)
+        self.on_change = None   # called whenever the wallpaper is redraWINGIWNWINWIWN   im un-ai-ing all these comment im not a professional programmer i just want to make a minecraft launcher
+        self._src = None        # original image no lies LIES LIES!
+        self._full = None       # rendered window-sized image 
         self._size = (0, 0)
         self._job = None
 
@@ -42,7 +42,7 @@ class Background:
         if self._src is None:
             return
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
-        if w < 50 or h < 50:           # window not drawn yet
+        if w < 50 or h < 50:           # window not drawn yet ofc
             w, h = WIN_W, WIN_H
         iw, ih = self._src.size
         scale = max(w / iw, h / ih)

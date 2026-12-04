@@ -1,10 +1,25 @@
+# Python
 __pycache__/
 *.py[cod]
+*$py.class
+*.so
 *.egg-info/
-.venv/
-venv/
-.DS_Store
+
+# Backups & scratch files
 *.bak
-news_cache.json
-random_4m.txt
 temp.py
+random_4m.txt
+news_cache.json
+
+# Build outputs
+build/
+dist/
+output/
+*.spec
+*.deb
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

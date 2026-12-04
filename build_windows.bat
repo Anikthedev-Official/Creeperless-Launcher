@@ -8,13 +8,21 @@ if %ERRORLEVEL% neq 0 (
 )
 
 pyinstaller --noconfirm --onefile --windowed ^
-    --name "MCLauncher" ^
+    --paths "helpers" ^
+    --paths "utils" ^
+    --collect-all customtkinter ^
+    --collect-all helpers ^
+    --collect-all utils ^
+    --add-data "helpers;helpers" ^
+    --add-data "utils;utils" ^
+    --name "CreeperLessLauncher" ^
+    --icon "icon.ico" ^
     --add-data "background.png;." ^
     --add-data "banner.png;." ^
+    --add-data "icon.png;." ^
     --add-data "images;images" ^
-    --add-data "utils\configutils\launcher_config.json;utils\configutils" ^
     mc_gui.py
 
 echo.
-echo Build complete! Portable EXE is at: dist\MCLauncher.exe
+echo Build complete! Portable EXE is at: dist\CreeperLessLauncher.exe
 endlocal
