@@ -6,9 +6,10 @@ from pathlib import Path
 from setuptools import Command, find_packages, setup
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.0.2rc3"
-DEB_VERSION = "0.0.2~rc3"          # "~" makes betas sort before the final release
+VERSION = "0.0.2rc4"
+DEB_VERSION = "0.0.2~rc4"          # "~" makes betas sort before the final release
 PKG_NAME = "creeperless-launcher"
+PKG_NAME_FROZEN = "creeperless-launcher-standalone"
 BIN_NAME = "creeperless"
 AUTHOR = "Mustakim Rahman"
 AUTHOR_EMAIL = "230299097+Anikthedev-Official@users.noreply.github.com"
@@ -118,13 +119,13 @@ def _fix_perms(pkg_dir):
             os.chmod(p, 0o755 if os.stat(p).st_mode & 0o111 else 0o644)
 
 
-def _finish_deb(pkg_dir, arch, depends, recommends="default-jre"):
+def _finish_deb(pkg_dir, arch, depends, recommends="default-jre", name=PKG_NAME, other=PKG_NAME_FROZEN):
     _fix_perms(pkg_dir)
     size_kb = sum(f.stat().st_size for f in pkg_dir.rglob("*") if f.is_file() and not f.is_symlink()) // 1024
     debian = pkg_dir / "DEBIAN"
     debian.mkdir(exist_ok=True)
     (debian / "control").write_text(
-        f"Package: {PKG_NAME}\n"
+        f"Package: {name}\n"
         f"Version: {DEB_VERSION}\n"
         "Section: games\n"
         "Priority: optional\n"
@@ -133,16 +134,17 @@ def _finish_deb(pkg_dir, arch, depends, recommends="default-jre"):
         f"Installed-Size: {size_kb}\n"
         f"Depends: {depends}\n"
         f"Recommends: {recommends}\n"
+        f"Conflicts: {other}\n"
+        f"Replaces: {other}\n"
         "Homepage: https://github.com/Anikthedev-Official/CreeperLess-Launcher\n"
         "Description: Simple Minecraft Java launcher\n"
         " A small launcher with OptiFine install, themes and a custom title bar.\n",
         encoding="utf-8",
     )
-    out = ROOT / "dist" / f"{PKG_NAME}_{DEB_VERSION}_{arch}.deb"
+    out = ROOT / "dist" / f"{name}_{DEB_VERSION}_{arch}.deb"
     out.parent.mkdir(exist_ok=True)
     subprocess.run(["dpkg-deb", "--build", "--root-owner-group", str(pkg_dir), str(out)], check=True)
     print(f"\nDone: {out}\nInstall with: sudo apt install '{out}'")
-
 
 def _vendor_deps(target):
     """Put the pure-Python dependencies inside the package (offline if ./wheels exists)."""
@@ -254,7 +256,7 @@ class BuildDebFrozen(_Cmd):
                               text=True, check=True).stdout.strip()
         _freeze(BIN_NAME, onefile=False, sep=":")
 
-        pkg = ROOT / "build" / "deb" / f"{PKG_NAME}_{DEB_VERSION}_{arch}"
+        pkg = ROOT / "build" / "deb" / f"{PKG_NAME_FROZEN}_{DEB_VERSION}_{arch}"
         _reset(pkg)
         shutil.copytree(ROOT / "dist" / "pyi" / BIN_NAME, pkg / "opt" / BIN_NAME)
         bin_dir = pkg / "usr" / "bin"
@@ -262,7 +264,7 @@ class BuildDebFrozen(_Cmd):
         os.symlink(f"/opt/{BIN_NAME}/{BIN_NAME}", bin_dir / BIN_NAME)
         _desktop_and_icon(pkg, f"/opt/{BIN_NAME}/{BIN_NAME}")
         _write_script(pkg / "DEBIAN" / "postinst", "#!/bin/sh\nset -e\n" + POSTINST_ICONS + "exit 0\n")
-        _finish_deb(pkg, arch, "libc6")
+        _finish_deb(pkg, arch, "libc6", name=PKG_NAME_FROZEN, other=PKG_NAME)
 
 
 class BuildWindowsExe(_Cmd):
