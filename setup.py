@@ -6,8 +6,8 @@ from pathlib import Path
 from setuptools import Command, find_packages, setup
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.0.2gamma3"
-DEB_VERSION = "0.0.2~gamma3"          # "~" makes betas sort before the final release
+VERSION = "0.0.2rc3"
+DEB_VERSION = "0.0.2~rc3"          # "~" makes betas sort before the final release
 PKG_NAME = "creeperless-launcher"
 BIN_NAME = "creeperless"
 AUTHOR = "Mustakim Rahman"
