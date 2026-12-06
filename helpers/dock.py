@@ -2,6 +2,7 @@ import time
 import tkinter as tk
 import customtkinter as ctk
 from helpers.icons import make_profile_icon
+from helpers.dropdown import DropDown
 from helpers.theme import (
     BG_INPUT, BG_CARD, FG_TEXT, ACCENT, ACCENT_FG, ACCENT_HOVER,
     PLAY_GREEN, PLAY_GREEN_HOVER, PLAY_FG,
@@ -39,16 +40,8 @@ class Dock(ctk.CTkFrame):
         return col
 
     def _combo(self, parent, var, command=None):
-        return ctk.CTkComboBox(
-            parent, variable=var, values=[], state="readonly", command=command,
-            height=34, corner_radius=8, border_width=0,
-            fg_color=BG_INPUT, button_color=BG_INPUT, button_hover_color=ACCENT,
-            text_color=FG_TEXT, font=("Monospace", 12),
-            dropdown_fg_color=BG_CARD, dropdown_text_color=FG_TEXT,
-            dropdown_hover_color=ACCENT, dropdown_font=("Monospace", 12)
-        )
-
-
+        return DropDown(parent, var, command=command)
+        
     def _build(self):
         app = self.app
 

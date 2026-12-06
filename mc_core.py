@@ -232,8 +232,7 @@ def launch_game(ver_id, username=None, ram_gb=None, mc_dir=None, extra_jvm_args=
         log_cb(line.rstrip())
     proc.wait()
     log_cb(f"Game exited with code {proc.returncode}.")
-
-if __name__ == "__main__":
+def main():
     action = sys.argv[1] if len(sys.argv) > 1 else "list"
     if action == "list":
         for v in version_util2.get_installed_versions():
@@ -245,7 +244,7 @@ if __name__ == "__main__":
     elif action == "optifine" and len(sys.argv) > 2:
         arg = sys.argv[2]
         if arg.endswith(".jar") and os.path.exists(arg):
-            version_util1. install_optifine(arg)
+            version_util1.install_optifine(arg)
         else:
             version_util2.download_and_install_optifine(arg)
     elif action == "play" and len(sys.argv) > 2:
@@ -254,4 +253,8 @@ if __name__ == "__main__":
         ram = sys.argv[4] if len(sys.argv) > 4 else None
         launch_game(ver, user, ram)
     else:
-        print("Usage: mc_core.py [list | dir <path> | install <ver> | optifine <ver|OptiFine.jar> | play <ver> [user] [ram_gb]]")
+        print("Usage: creeperless-cli [list | dir <path> | install <ver> | optifine <ver|OptiFine.jar> | play <ver> [user] [ram_gb]]")
+
+
+if __name__ == "__main__":
+    main()

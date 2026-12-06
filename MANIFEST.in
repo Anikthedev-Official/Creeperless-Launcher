@@ -1,0 +1,4 @@
+include *.png *.json *.desktop README.md
+recursive-include helpers *.py *.png *.json
+recursive-include utils *.py *.png *.json
+recursive-include images *.png *.jpg *.jpeg *.webp

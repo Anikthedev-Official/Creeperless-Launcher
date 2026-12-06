@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CreeperLess Launcher
+Comment=Minecraft: Java Edition launcher
+Exec=creeperless
+Icon=creeperless
+Terminal=false
+Categories=Game;

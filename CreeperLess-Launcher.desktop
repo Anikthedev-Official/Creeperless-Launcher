@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CreeperLess Launcher
+Comment=Minecraft Launcher GUI
+Exec=CreeperLess-Launcher
+Icon=icon
+Terminal=false
+Categories=Game;

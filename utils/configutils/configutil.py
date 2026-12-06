@@ -1,11 +1,19 @@
-import os
 import json
+import os
+from pathlib import Path
 
 from utils.LPUtil.LauncherProfileUtil import _default_profiles_data
 
 
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-CONFIG_FILE = os.path.join(SCRIPT_DIR, "launcher_config.json")
+def _get_config_file() -> str:
+    xdg_config = os.environ.get("XDG_CONFIG_HOME")
+    base_dir = Path(xdg_config) if xdg_config else (Path.home() / ".config")
+    cfg_dir = base_dir / "CreeperLess-Launcher"
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    return str(cfg_dir / "launcher_config.json")
+
+
+CONFIG_FILE = _get_config_file()
 DEFAULT_CONFIG = {
     "mc_dir": "/media/mustakim/Volume/.minecraft",
     "username": "Anikthedev",
@@ -28,12 +36,16 @@ def load_launcher_config():
     return cfg
 
 
+def get_mc_dir() -> str:
+    return load_launcher_config().get("mc_dir", DEFAULT_CONFIG["mc_dir"])
+
+
 _CFG = load_launcher_config()
 MC_DIR = _CFG["mc_dir"]
 
 
 def load_launcher_profiles(mc_dir=None):
-    mc_dir = mc_dir or MC_DIR
+    mc_dir = mc_dir or get_mc_dir()
     pfile = os.path.join(mc_dir, "launcher_profiles.json")
     if not os.path.exists(pfile):
         data = _default_profiles_data()
@@ -50,14 +62,18 @@ def load_launcher_profiles(mc_dir=None):
 
 
 def save_launcher_config(cfg):
+    global MC_DIR
+    os.makedirs(os.path.dirname(CONFIG_FILE), exist_ok=True)
     tmp = CONFIG_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
     os.replace(tmp, CONFIG_FILE)
+    if "mc_dir" in cfg:
+        MC_DIR = cfg["mc_dir"]
 
 
 def save_launcher_profiles(data, mc_dir=None):
-    mc_dir = mc_dir or MC_DIR
+    mc_dir = mc_dir or get_mc_dir()
     pfile = os.path.join(mc_dir, "launcher_profiles.json")
     os.makedirs(mc_dir, exist_ok=True)
     tmp = pfile + ".tmp"

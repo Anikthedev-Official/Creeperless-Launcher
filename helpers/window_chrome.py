@@ -3,6 +3,7 @@ import subprocess
 import tkinter as tk
 import customtkinter as ctk
 from helpers.platform_helper import IS_WINDOWS, IS_MAC
+from helpers.app_icon import asset
 from helpers.theme import NAV_BG, NAV_BTN, NAV_FG, BG_DARK, BORDER, TB_H
 
 EDGE = 5
@@ -93,15 +94,22 @@ class WindowChrome:
         bar.pack(fill="both", expand=True, padx=4, pady=(4, 0))
         bar.pack_propagate(False)
 
-        self.title_lbl = ctk.CTkLabel(
-            bar,
-            text=self.title,
-            fg_color="transparent",
-            text_color=NAV_FG,
-            font=("Sans", 12, "bold"),
-        )
-        self.title_lbl.pack(side="left", padx=14)
-
+        self._icon_img = None
+        self.icon_lbl = tk.Label(bar, bg=NAV_BG, bd=0)
+        png = asset("icon.png")
+        if png:
+            try:
+                from PIL import Image
+                from helpers.icons import _pil_to_tk
+                with Image.open(png) as im:
+                    im = im.convert("RGBA").resize((18, 18), Image.Resampling.LANCZOS)
+                    self._icon_img = _pil_to_tk(im)
+                self.icon_lbl.configure(image=self._icon_img)
+                self.icon_lbl.pack(side="left", padx=(10, 0))
+            except Exception:
+                pass
+        self.title_lbl = tk.Label(bar, text=self.title, bg=NAV_BG, fg=NAV_FG, font=("Sans", 9, "bold"))
+        self.title_lbl.pack(side="left", padx=(8, 14))
         self.btn_close = _CtrlButton(bar, "close", self.close, NAV_BG, NAV_FG, CLOSE_RED, "#ffffff")
         self.btn_close.pack(side="right", padx=(2, 6), pady=3)
         self.btn_max = _CtrlButton(bar, "max", self.toggle_maximize, NAV_BG, NAV_FG, NAV_BTN, NAV_FG)

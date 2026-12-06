@@ -14,6 +14,7 @@ news_cache.json
 # Build outputs
 build/
 dist/
+deb_dist/
 output/
 *.spec
 *.deb
@@ -23,3 +24,7 @@ output/
 .idea/
 .DS_Store
 Thumbs.db
+
+#Wheels
+*.whl
+wheels/

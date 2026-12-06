@@ -114,9 +114,9 @@ class NewsTab(tk.Frame):
         w, h = self.canvas.winfo_width(), self.canvas.winfo_height()
         glass = None
         if icons.HAS_PIL and w > 20 and h > 20:
-            top = self.winfo_toplevel()
-            x = self.winfo_rootx() - top.winfo_rootx()
-            y = self.winfo_rooty() - top.winfo_rooty()
+            ref = self.app.bg_canvas
+            x = self.winfo_rootx() - ref.winfo_rootx()
+            y = self.winfo_rooty() - ref.winfo_rooty()
             region = self.app.background.region(x, y, w, h)
             if region is not None:
                 from PIL import Image, ImageDraw

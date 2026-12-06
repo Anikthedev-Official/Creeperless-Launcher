@@ -1,131 +1,145 @@
 import os
 import sys
 import tkinter as tk
-from tkinter import ttk, messagebox, filedialog
+from tkinter import messagebox, filedialog
+
+import customtkinter as ctk
 
 import mc_core
 import utils.configutils.configutil as config_util
 from helpers import java_helper
+from helpers.dropdown import DropDown
 from helpers.platform_helper import IS_WINDOWS, open_folder
 from helpers.theme import (
-    BG_PANEL, BG_INPUT, FG_TEXT, FG_MUTED, HEADER_FG,
-    PLAY_GREEN, PLAY_GREEN_HOVER, PLAY_FG, THEMES, THEME_NAME
+    BG_PANEL, BG_INPUT, FG_TEXT, FG_MUTED, HEADER_FG, BORDER,
+    ACCENT, PLAY_GREEN, PLAY_GREEN_HOVER, PLAY_FG, THEMES, THEME_NAME
 )
 
 
-class SettingsTab(tk.Frame):
+class SettingsTab(ctk.CTkFrame):
     def __init__(self, parent, app):
-        super().__init__(parent, bg=BG_PANEL)
+        super().__init__(parent, fg_color=BG_PANEL, corner_radius=0)
         self.app = app
         cfg = app.cfg
 
-        tk.Label(
-            self, text="LAUNCHER SETTINGS", bg=BG_PANEL, fg=HEADER_FG,
-            font=("Sans", 10, "bold")
+        box = ctk.CTkScrollableFrame(
+            self, fg_color=BG_PANEL, corner_radius=0,
+            scrollbar_button_color=BG_INPUT, scrollbar_button_hover_color=ACCENT
+        )
+        box.pack(fill="both", expand=True)
+
+        ctk.CTkLabel(
+            box, text="LAUNCHER SETTINGS", text_color=HEADER_FG,
+            font=("Sans", 13, "bold"), anchor="w"
         ).pack(anchor="w", pady=(0, 10))
 
         # ---- .minecraft directory ----
-        self._label(self, "Custom .minecraft Directory:")
-        dir_row = tk.Frame(self, bg=BG_PANEL)
-        dir_row.pack(fill="x", pady=(3, 10))
+        self._label(box, "Custom .minecraft Directory:")
+        row = self._row(box)
         self.mcdir_var = tk.StringVar(value=cfg.get("mc_dir", config_util.MC_DIR))
-        self._entry(dir_row, self.mcdir_var).pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
-        self._button(dir_row, "Browse...", self._browse_dir, bold=True).pack(side="left", padx=(0, 6))
-        self._button(dir_row, "Open Folder", self._open_dir).pack(side="left")
+        self._entry(row, self.mcdir_var).pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self._button(row, "Browse...", self._browse_dir, bold=True).pack(side="left", padx=(0, 6))
+        self._button(row, "Open Folder", self._open_dir, width=100).pack(side="left")
 
         # ---- RAM | JVM option ----
-        mid = tk.Frame(self, bg=BG_PANEL)
-        mid.pack(fill="x", pady=(0, 10))
+        mid = ctk.CTkFrame(box, fg_color="transparent", corner_radius=0)
+        mid.pack(fill="x", pady=(0, 12))
 
-        ram_col = tk.Frame(mid, bg=BG_PANEL)
+        ram_col = ctk.CTkFrame(mid, fg_color="transparent", corner_radius=0)
         ram_col.pack(side="left", padx=(0, 20), anchor="n")
         self._label(ram_col, "RAM Allocation (GB):")
         self.ram_var = tk.StringVar(value=str(cfg.get("ram_gb", "4")))
-        self._entry(ram_col, self.ram_var, width=10).pack(anchor="w", ipady=5, pady=(3, 0))
+        self._entry(ram_col, self.ram_var, width=90).pack(anchor="w", pady=(3, 0))
 
-        jvm_col = tk.Frame(mid, bg=BG_PANEL)
+        jvm_col = ctk.CTkFrame(mid, fg_color="transparent", corner_radius=0)
         jvm_col.pack(side="left", fill="x", expand=True, anchor="n")
         self.use_jvm_var = tk.BooleanVar(value=java_helper.jvm_enabled(cfg))
-        ttk.Checkbutton(
-            jvm_col, text="Use custom JVM arguments",
-            variable=self.use_jvm_var, command=self._toggle_jvm
-        ).pack(anchor="w")
+        self._switch(jvm_col, "Use custom JVM arguments", self.use_jvm_var, self._toggle_jvm).pack(anchor="w")
         self.jvm_var = tk.StringVar(value=cfg.get("jvm_args", ""))
         self.jvm_entry = self._entry(jvm_col, self.jvm_var)
-        self.jvm_entry.pack(fill="x", ipady=5, pady=(3, 0))
+        self.jvm_entry.pack(fill="x", pady=(5, 0))
         self._toggle_jvm()
 
         # ---- Java path ----
-        self._label(self, "Java Path (blank = auto-detect):")
-        java_row = tk.Frame(self, bg=BG_PANEL)
-        java_row.pack(fill="x", pady=(3, 10))
+        self._label(box, "Java Path (blank = auto-detect):")
+        row = self._row(box)
         self.java_var = tk.StringVar(value=cfg.get("java_path", ""))
-        self._entry(java_row, self.java_var).pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
-        self._button(java_row, "Browse...", self._browse_java, bold=True).pack(side="left", padx=(0, 6))
-        self._button(java_row, "Auto", self._auto_java).pack(side="left", padx=(0, 6))
-        self._button(java_row, "Test", self._test_java).pack(side="left")
+        self._entry(row, self.java_var).pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self._button(row, "Browse...", self._browse_java, bold=True).pack(side="left", padx=(0, 6))
+        self._button(row, "Auto", self._auto_java, width=60).pack(side="left", padx=(0, 6))
+        self._button(row, "Test", self._test_java, width=60).pack(side="left")
 
         # ---- wallpaper ----
-        self._label(self, "Launcher Background Wallpaper:")
-        bg_row = tk.Frame(self, bg=BG_PANEL)
-        bg_row.pack(fill="x", pady=(3, 10))
+        self._label(box, "Launcher Background Wallpaper:")
+        row = self._row(box)
         self.bg_var = tk.StringVar(value=cfg.get("bg_image", ""))
-        self._entry(bg_row, self.bg_var).pack(side="left", fill="x", expand=True, ipady=5, padx=(0, 6))
-        self._button(bg_row, "Choose Image...", self._choose_bg, bold=True).pack(side="left", padx=(0, 6))
-        self._button(bg_row, "Clear BG", self._clear_bg, fg=FG_MUTED).pack(side="left")
+        self._entry(row, self.bg_var).pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self._button(row, "Choose Image...", self._choose_bg, bold=True, width=130).pack(side="left", padx=(0, 6))
+        self._button(row, "Clear BG", self._clear_bg, fg=FG_MUTED, width=80).pack(side="left")
 
         # ---- snapshots ----
         self.snap_var = tk.BooleanVar(value=bool(cfg.get("show_snapshots", False)))
-        ttk.Checkbutton(
-            self, text="Show Snapshots, Old Beta & Alpha versions in Vanilla installer dropdown",
-            variable=self.snap_var
-        ).pack(anchor="w", pady=(2, 10))
+        self._switch(
+            box, "Show Snapshots, Old Beta & Alpha versions in Vanilla installer dropdown", self.snap_var
+        ).pack(anchor="w", pady=(2, 14))
 
         # ---- save | theme | opacity ----
-        bottom = tk.Frame(self, bg=BG_PANEL)
-        bottom.pack(fill="x")
-        tk.Button(
-            bottom, text="SAVE SETTINGS", bg=PLAY_GREEN, fg=PLAY_FG,
-            activebackground=PLAY_GREEN_HOVER, activeforeground=PLAY_FG,
-            font=("Sans", 10, "bold"), relief="flat", padx=18, pady=7,
-            cursor="hand2", command=self._save
+        bottom = ctk.CTkFrame(box, fg_color="transparent", corner_radius=0)
+        bottom.pack(fill="x", pady=(0, 6))
+
+        ctk.CTkButton(
+            bottom, text="SAVE SETTINGS", command=self._save, width=150, height=40, corner_radius=10,
+            fg_color=PLAY_GREEN, hover_color=PLAY_GREEN_HOVER, text_color=PLAY_FG,
+            font=("Sans", 12, "bold")
         ).pack(side="left")
 
-        tk.Label(bottom, text="Theme:", bg=BG_PANEL, fg=FG_TEXT, font=("Sans", 9, "bold")).pack(side="left", padx=(24, 6))
+        ctk.CTkLabel(bottom, text="Theme:", text_color=FG_TEXT, font=("Sans", 12, "bold")).pack(side="left", padx=(24, 8))
         self.theme_var = tk.StringVar(value=THEME_NAME)
-        ttk.Combobox(
-            bottom, textvariable=self.theme_var, values=list(THEMES),
-            state="readonly", width=12
-        ).pack(side="left", ipady=3)
+        theme_dd = DropDown(bottom, self.theme_var, values=list(THEMES))
+        theme_dd.configure(width=150)
+        theme_dd.pack(side="left")
 
-        tk.Label(bottom, text="Opacity:", bg=BG_PANEL, fg=FG_TEXT, font=("Sans", 9, "bold")).pack(side="left", padx=(18, 6))
+        ctk.CTkLabel(bottom, text="Opacity:", text_color=FG_TEXT, font=("Sans", 12, "bold")).pack(side="left", padx=(20, 8))
         self.opacity_var = tk.StringVar(value=f"{int(round(float(cfg.get('opacity', 0.95)) * 100))}%")
-        op_box = ttk.Combobox(
-            bottom, textvariable=self.opacity_var,
-            values=["100%", "95%", "90%", "85%", "80%", "70%"], state="readonly", width=6
+        op_dd = DropDown(
+            bottom, self.opacity_var,
+            values=["100%", "95%", "90%", "85%", "80%", "70%"],
+            command=lambda v: self.app.apply_opacity(self._opacity())
         )
-        op_box.pack(side="left", ipady=3)
-        op_box.bind("<<ComboboxSelected>>", lambda e: self.app.apply_opacity(self._opacity()))
+        op_dd.configure(width=90)
+        op_dd.pack(side="left")
 
     # ---------------- widget factories ----------------
     def _label(self, parent, text):
-        lbl = tk.Label(parent, text=text, bg=BG_PANEL, fg=FG_TEXT, font=("Sans", 9, "bold"))
+        lbl = ctk.CTkLabel(parent, text=text, text_color=FG_TEXT, font=("Sans", 12, "bold"), anchor="w")
         lbl.pack(anchor="w")
         return lbl
 
+    def _row(self, parent):
+        row = ctk.CTkFrame(parent, fg_color="transparent", corner_radius=0)
+        row.pack(fill="x", pady=(3, 12))
+        return row
+
     def _entry(self, parent, var, width=None):
         kw = {"width": width} if width else {}
-        return tk.Entry(
-            parent, textvariable=var, bg=BG_INPUT, fg=FG_TEXT, insertbackground=FG_TEXT,
-            disabledbackground=BG_PANEL, disabledforeground=FG_MUTED,
-            relief="flat", font=("Monospace", 10), **kw
+        return ctk.CTkEntry(
+            parent, textvariable=var, height=34, corner_radius=8, border_width=0,
+            fg_color=BG_INPUT, text_color=FG_TEXT, font=("Monospace", 12), **kw
         )
 
-    def _button(self, parent, text, cmd, bold=False, fg=FG_TEXT):
-        return tk.Button(
-            parent, text=text, bg=BG_INPUT, fg=fg, relief="flat",
-            font=("Sans", 9, "bold" if bold else "normal"),
-            padx=10, pady=4, cursor="hand2", command=cmd
+    def _button(self, parent, text, cmd, bold=False, fg=FG_TEXT, width=90):
+        return ctk.CTkButton(
+            parent, text=text, command=cmd, width=width, height=34, corner_radius=8,
+            fg_color=BG_INPUT, hover_color=BORDER, text_color=fg,
+            font=("Sans", 12, "bold" if bold else "normal")
+        )
+
+    def _switch(self, parent, text, var, command=None):
+        return ctk.CTkSwitch(
+            parent, text=text, variable=var, command=command, onvalue=True, offvalue=False,
+            text_color=FG_TEXT, font=("Sans", 12),
+            fg_color=BG_INPUT, progress_color=ACCENT,
+            button_color=FG_TEXT, button_hover_color=FG_MUTED
         )
 
     # ---------------- helpers ----------------
@@ -136,7 +150,11 @@ class SettingsTab(tk.Frame):
             return 0.95
 
     def _toggle_jvm(self):
-        self.jvm_entry.configure(state="normal" if self.use_jvm_var.get() else "disabled")
+        on = bool(self.use_jvm_var.get())
+        self.jvm_entry.configure(
+            state="normal" if on else "disabled",
+            text_color=FG_TEXT if on else FG_MUTED
+        )
 
     # ---------------- Java path ----------------
     def _browse_java(self):
