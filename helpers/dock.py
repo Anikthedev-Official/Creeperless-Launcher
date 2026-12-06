@@ -4,7 +4,7 @@ import customtkinter as ctk
 from helpers.icons import make_profile_icon
 from helpers.dropdown import DropDown
 from helpers.theme import (
-    BG_INPUT, BG_CARD, FG_TEXT, ACCENT, ACCENT_FG, ACCENT_HOVER,
+    BG_INPUT, BG_CARD, FG_TEXT, FG_MUTED, ACCENT, ACCENT_FG, ACCENT_HOVER,
     PLAY_GREEN, PLAY_GREEN_HOVER, PLAY_FG,
     BTN_ALT, BTN_ALT_HOVER, BTN_ALT_FG,
     DOCK_BG, DOCK_FG, DOCK_MUTED,
@@ -66,13 +66,22 @@ class Dock(ctk.CTkFrame):
         self.ctrl.pack(fill="x")
         ctrl = self.ctrl
 
-        c1 = self._column(ctrl, "USERNAME")
+        c1 = self._column(ctrl, "ACCOUNT")
         c1.pack(side="left", padx=(0, 10))
+        row1 = ctk.CTkFrame(c1, fg_color="transparent", corner_radius=0)
+        row1.pack(pady=(2, 0))
         self.user_var = tk.StringVar(value=app.cfg.get("username", "Anikthedev"))
-        ctk.CTkEntry(
-            c1, textvariable=self.user_var, width=130, height=34, corner_radius=8,
+        self.user_entry = ctk.CTkEntry(
+            row1, textvariable=self.user_var, width=130, height=34, corner_radius=8,
             border_width=0, fg_color=BG_INPUT, text_color=FG_TEXT, font=("Monospace", 12)
-        ).pack(pady=(2, 0))
+        )
+        self.user_entry.pack(side="left")
+        self.account_btn = ctk.CTkButton(
+            row1, text="Sign in", width=76, height=34, corner_radius=8,
+            fg_color=BTN_ALT, hover_color=BTN_ALT_HOVER, text_color=BTN_ALT_FG,
+            font=("Sans", 12, "bold"), command=app.on_account_click
+        )
+        self.account_btn.pack(side="left", padx=(6, 0))
 
 
         c2 = self._column(ctrl, "INSTALLED PROFILE")
@@ -255,3 +264,14 @@ class Dock(ctk.CTkFrame):
     def set_icon(self, icon_str):
         self.active_icon_img = make_profile_icon(icon_str, size=26)
         self.active_icon_lbl.configure(image=self.active_icon_img)
+
+    def set_account(self, name):
+        """name -> signed in with Microsoft (name box locked). None -> offline name box."""
+        if name:
+            self.user_var.set(name)
+            self.user_entry.configure(state="disabled", text_color=FG_MUTED)
+            self.account_btn.configure(text="Sign out")
+        else:
+            self.user_entry.configure(state="normal", text_color=FG_TEXT)
+            self.user_var.set(self.app.cfg.get("username", "Anikthedev"))
+            self.account_btn.configure(text="Sign in")

@@ -82,7 +82,8 @@ def rule_allows(rules):
             allowed = action
     return allowed
 
-def launch_game(ver_id, username=None, ram_gb=None, mc_dir=None, extra_jvm_args=None, log_cb=print):
+def launch_game(ver_id, username, ram_gb, mc_dir, extra_jvm_args="", log_cb=print,
+                java_path=None, uuid=None, access_token=None, user_type=None):
     cfg = config_util.load_launcher_config()
     mc_dir = mc_dir or cfg.get("mc_dir") or MC_DIR
     username = username or cfg.get("username") or DEFAULT_USER
@@ -140,9 +141,12 @@ def launch_game(ver_id, username=None, ram_gb=None, mc_dir=None, extra_jvm_args=
         "${game_directory}": game_dir,
         "${assets_root}": assets_dir,
         "${assets_index_name}": asset_idx,
-        "${auth_uuid}": "00000000-0000-0000-0000-000000000000",
-        "${auth_access_token}": "0",
-        "${user_type}": "legacy",
+        "${auth_uuid}": uuid or "00000000-0000-0000-0000-000000000000",
+        "${auth_access_token}": access_token or "0",
+        "${auth_session}": access_token or "0",
+        "${user_type}": user_type or "legacy",
+        "${auth_xuid}": "0",
+        "${clientid}": "",
         "${version_type}": meta.get("type", "release"),
         "${natives_directory}": natives_dir,
         "${launcher_name}": "custom-mc",

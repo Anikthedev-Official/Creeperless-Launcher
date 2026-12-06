@@ -10,13 +10,16 @@ import utils.versionutils.install_version_util as version_util2
 import utils.configutils.configutil as config_util
 import utils.LPUtil.LauncherProfileUtil as lp_util
 import utils.getutil.getutil as get_util
-
+import webbrowser
+from helpers import ms_auth
 from helpers import process_helper, download_helper, java_helper
 from helpers.background import Background
 from helpers.dock import Dock
 from helpers.window_chrome import WindowChrome
 from helpers.theme import (
-    BG_DARK, BG_PANEL, BG_INPUT, ACCENT, ACCENT_FG, ACCENT_HOVER,
+    BG_DARK, BG_PANEL, BG_INPUT, FG_TEXT, FG_MUTED, HEADER_FG,
+    ACCENT, ACCENT_FG, ACCENT_HOVER, PLAY_GREEN, PLAY_GREEN_HOVER, PLAY_FG,
+    STOP_RED, STOP_RED_HOVER,
     NAV_BG, NAV_BTN, NAV_FG, BORDER,
     WIN_W, WIN_H, MIN_W, MIN_H, TB_H, setup_styles
 )
@@ -35,6 +38,7 @@ class MCLauncherGUI:
         self.root.minsize(MIN_W, MIN_H)
         self.root.resizable(True, True)
         self.root.configure(bg=BG_DARK)
+        
 
         self.cfg = config_util.load_launcher_config()
         self.script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -51,6 +55,10 @@ class MCLauncherGUI:
         self.panel_open = True
         self.active_tab = "news"
         self._last_tab = "news"
+        self.ms_signed_in = False
+        self._ms_busy = False
+        self._ms_cancel = threading.Event()
+        self._ms_win = None
 
         setup_styles()
         self._build_ui()
@@ -62,9 +70,119 @@ class MCLauncherGUI:
 
         threading.Thread(target=self._load_manifest, daemon=True).start()
         threading.Thread(target=self._load_news, daemon=True).start()
+        threading.Thread(target=self._ms_restore, daemon=True).start()
 
         self._start_chrome()
+    # ================= Microsoft account =================
+    def on_account_click(self):
+        if self.ms_signed_in:
+            ms_auth.sign_out()
+            self.ms_signed_in = False
+            self.dock.set_account(None)
+            self.dock.set_status("Signed out")
+        else:
+            self.start_ms_login()
 
+    def _ms_restore(self):
+        """On startup: show the saved Microsoft account, then refresh its token quietly."""
+        saved = ms_auth.load_saved()
+        if not saved:
+            return
+        self.ms_signed_in = True
+        self.root.after(0, lambda: self.dock.set_account(saved["name"]))
+        try:
+            ms_auth.ensure_valid()
+        except ms_auth.AuthError as e:
+            if not e.network:           # offline is fine, the token refreshes when you play
+                self.log(f"[Microsoft] {e}")
+                self.ms_signed_in = False
+                self.root.after(0, lambda: self.dock.set_account(None))
+
+    def start_ms_login(self):
+        if self._ms_busy:
+            return
+        self._ms_busy = True
+        self._ms_cancel = threading.Event()
+        self.dock.set_status("Contacting Microsoft...")
+        threading.Thread(target=self._ms_login_worker, daemon=True).start()
+
+    def _ms_login_worker(self):
+        try:
+            flow = ms_auth.start_device_flow()
+            self.root.after(0, lambda: self._ms_show_code(flow))
+            acc = ms_auth.sign_in(flow, self._ms_cancel)
+            self.root.after(0, lambda: self._ms_done(acc))
+        except ms_auth.AuthError as e:
+            self.root.after(0, lambda m=str(e): self._ms_failed(m))
+        except Exception as e:
+            self.root.after(0, lambda m=f"Unexpected error: {e}": self._ms_failed(m))
+        finally:
+            self._ms_busy = False
+
+    def _ms_show_code(self, flow):
+        code = flow["user_code"]
+        url = flow.get("verification_uri") or "https://www.microsoft.com/link"
+
+        win = ctk.CTkToplevel(self.root)
+        win.title("Sign in with Microsoft")
+        win.geometry("440x290")
+        win.resizable(False, False)
+        win.configure(fg_color=BG_PANEL)
+        win.transient(self.root)
+        win.protocol("WM_DELETE_WINDOW", self._ms_cancel_login)
+        self._ms_win = win
+
+        ctk.CTkLabel(win, text="On any device, open", text_color=FG_MUTED, font=("Sans", 12)).pack(pady=(20, 0))
+        ctk.CTkLabel(win, text=url, text_color=HEADER_FG, font=("Sans", 15, "bold")).pack()
+        ctk.CTkLabel(win, text="and enter this code:", text_color=FG_MUTED, font=("Sans", 12)).pack(pady=(12, 0))
+        ctk.CTkLabel(win, text=code, text_color=FG_TEXT, font=("Monospace", 30, "bold")).pack(pady=(4, 14))
+
+        def copy():
+            self.root.clipboard_clear()
+            self.root.clipboard_append(code)
+
+        row = ctk.CTkFrame(win, fg_color="transparent")
+        row.pack()
+        for text, cmd, fg, hov in (
+            ("Copy code", copy, BG_INPUT, BORDER),
+            ("Open page", lambda: webbrowser.open(url), PLAY_GREEN, PLAY_GREEN_HOVER),
+            ("Cancel", self._ms_cancel_login, STOP_RED, STOP_RED_HOVER),
+        ):
+            ctk.CTkButton(
+                row, text=text, command=cmd, width=110, height=36, corner_radius=8,
+                fg_color=fg, hover_color=hov, text_color=PLAY_FG, font=("Sans", 12, "bold")
+            ).pack(side="left", padx=5)
+
+        ctk.CTkLabel(win, text="Waiting for you to finish in the browser...",
+                     text_color=FG_MUTED, font=("Sans", 11)).pack(pady=(16, 0))
+        webbrowser.open(url)
+        win.after(250, win.lift)
+
+    def _ms_close_win(self):
+        if self._ms_win is not None:
+            try:
+                self._ms_win.destroy()
+            except Exception:
+                pass
+            self._ms_win = None
+
+    def _ms_cancel_login(self):
+        self._ms_cancel.set()
+        self._ms_close_win()
+        self.dock.set_status("Sign-in cancelled")
+
+    def _ms_done(self, acc):
+        self._ms_close_win()
+        self.ms_signed_in = True
+        self.dock.set_account(acc["name"])
+        self.dock.set_status(f"Signed in as {acc['name']}")
+
+    def _ms_failed(self, msg):
+        self._ms_close_win()
+        if self._ms_cancel.is_set():
+            return
+        self.dock.set_status("Microsoft sign-in failed")
+        messagebox.showerror("Microsoft sign-in", msg)
     # this was a beutiful ui comment but NO IM NOT GOIGN TTO BE AI LIKE
     def _build_ui(self):
         # everything lives in `boxy` so a titlle bar above it just shifts it down maybe
@@ -446,19 +564,37 @@ class MCLauncherGUI:
         mc_dir = self.cfg["mc_dir"]
         ram = self.cfg.get("ram_gb", "4")
         jvm = java_helper.effective_jvm_args(self.cfg)
-        java = java_helper.resolve(self.cfg.get("java_path", ""))
+        java, note = java_helper.java_for_version(mc_dir, ver_id, self.cfg)
+        self.log(f"[Java] {java} ({note})")
+
+        auth = None
+        if self.ms_signed_in:
+            self.set_busy(True, "Checking your Microsoft login...")
+            try:
+                auth = ms_auth.ensure_valid()
+                user = auth["name"]
+            except ms_auth.AuthError as e:
+                self.log(f"[Microsoft] {e}")
+                self.set_busy(False, "Microsoft login problem: sign in again")
+                return
 
         self.cancelled = False
         self.game_running = True
         self.set_busy(True, f"Running Minecraft {ver_id}...")
         self.root.after(0, lambda: self.dock.set_play_mode(True))
         try:
+            params = inspect.signature(mc_core.launch_game).parameters
             kwargs = dict(username=user, ram_gb=ram, mc_dir=mc_dir, extra_jvm_args=jvm, log_cb=self.log)
-            if "java_path" in inspect.signature(mc_core.launch_game).parameters:
+            if "java_path" in params:
                 kwargs["java_path"] = java
-                self.log(f"[Java] {java}")
             else:
-                self.log("[Warn] mc_core.launch_game has no java_path param, using default java")
+                java_helper.use_java(java)   # mc_core has no java_path: PATH override instead
+            if auth:
+                if {"uuid", "access_token", "user_type"} <= set(params):
+                    kwargs.update(uuid=auth["uuid"], access_token=auth["mc_token"], user_type="msa")
+                else:
+                    self.log("[Microsoft] mc_core.launch_game has no uuid/access_token/user_type "
+                             "parameters yet, so the game starts without your Microsoft login.")
             mc_core.launch_game(ver_id, **kwargs)
             self.root.after(0, self.profiles_tab.refresh)
             if self.cancelled:

@@ -223,7 +223,6 @@ class SettingsTab(ctk.CTkFrame):
 
         mc_core.set_mc_dir(new_dir)
         cfg["mc_dir"] = new_dir
-        cfg["username"] = self.app.dock.user_var.get().strip() or "Anikthedev"
         cfg["ram_gb"] = self.ram_var.get().strip() or "4"
         cfg["java_path"] = java
         cfg["use_custom_jvm"] = bool(self.use_jvm_var.get())
@@ -232,6 +231,8 @@ class SettingsTab(ctk.CTkFrame):
         cfg["bg_image"] = self.bg_var.get().strip()
         cfg["theme"] = self.theme_var.get()
         cfg["opacity"] = self._opacity()
+        if not self.app.ms_signed_in:
+            cfg["username"] = self.app.dock.user_var.get().strip() or "Anikthedev"
         config_util.save_launcher_config(cfg)
 
         self.app.apply_opacity(cfg["opacity"])
