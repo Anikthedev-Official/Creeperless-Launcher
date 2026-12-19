@@ -28,3 +28,6 @@ Thumbs.db
 #Wheels
 *.whl
 wheels/
+
+# FUIK EVERYONE HAS MY LAUNCHER CONFIG FILES
+utils/configutls/launcher_config.json

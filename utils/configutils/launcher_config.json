@@ -7,6 +7,7 @@
   "bg_image": "",
   "theme": "Dirt",
   "java_path": "",
+  "dev_mode": true,
   "use_custom_jvm": true,
   "opacity": 1.0
 }

@@ -1,27 +1,53 @@
 import json
 import os
+import sys
 from pathlib import Path
 
 from utils.LPUtil.LauncherProfileUtil import _default_profiles_data
 
 
+def config_dir() -> str:
+    """Per-user settings folder, shared by everything (config, Microsoft account, ...).
+    Linux: ~/.config/CreeperLess-Launcher   Windows: %APPDATA%\\CreeperLess-Launcher"""
+    if sys.platform.startswith("win"):
+        base = Path(os.environ.get("APPDATA") or Path.home())
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    d = base / "CreeperLess-Launcher"
+    d.mkdir(parents=True, exist_ok=True)
+    return str(d)
+
+
+def default_mc_dir() -> str:
+    if sys.platform.startswith("win"):
+        return os.path.join(os.environ.get("APPDATA") or str(Path.home()), ".minecraft")
+    if sys.platform == "darwin":
+        return str(Path.home() / "Library" / "Application Support" / "minecraft")
+    return str(Path.home() / ".minecraft")
+
+
 def _get_config_file() -> str:
-    xdg_config = os.environ.get("XDG_CONFIG_HOME")
-    base_dir = Path(xdg_config) if xdg_config else (Path.home() / ".config")
-    cfg_dir = base_dir / "CreeperLess-Launcher"
-    cfg_dir.mkdir(parents=True, exist_ok=True)
-    return str(cfg_dir / "launcher_config.json")
+    return os.path.join(config_dir(), "launcher_config.json")
 
 
 CONFIG_FILE = _get_config_file()
 DEFAULT_CONFIG = {
-    "mc_dir": "/media/mustakim/Volume/.minecraft",
-    "username": "Anikthedev",
+    "mc_dir": default_mc_dir(),
+    "username": "Player",
     "ram_gb": "4",
-    "jvm_args": "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions",
+    "jvm_args": "",
+    "java_path": "",
     "show_snapshots": False,
     "bg_image": "",
+    "theme": "Default",
+    "opacity": 0.95,
+    "custom_titlebar": True,
+    "dev_mode": False,
 }
+# "use_custom_jvm" is left out on purpose: java_helper.jvm_enabled() treats old configs
+# that already have jvm_args as enabled.
 
 
 def load_launcher_config():

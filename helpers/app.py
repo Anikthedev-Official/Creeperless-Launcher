@@ -12,6 +12,7 @@ import utils.LPUtil.LauncherProfileUtil as lp_util
 import utils.getutil.getutil as get_util
 import webbrowser
 from helpers import ms_auth
+from helpers import java_installer
 from helpers import process_helper, download_helper, java_helper
 from helpers.background import Background
 from helpers.dock import Dock
@@ -27,6 +28,8 @@ from helpers.tabs.news_tab import NewsTab
 from helpers.tabs.profiles_tab import ProfilesTab
 from helpers.tabs.console_tab import ConsoleTab
 from helpers.tabs.settings_tab import SettingsTab
+from helpers.tabs.dev_tab import DevTab
+
 
 
 class MCLauncherGUI:
@@ -44,7 +47,7 @@ class MCLauncherGUI:
         self.script_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         # set CREEPERLESS_NATIVE=1 to keep the normal system title bar ugh i sound ai ai 
         self.use_chrome = bool(self.cfg.get("custom_titlebar", True)) and not os.environ.get("CREEPERLESS_NATIVE")
-
+        self.dev_mode = bool(self.cfg.get("dev_mode")) or bool(os.environ.get("CREEPERLESS_DEV"))
         self.manifest_versions = []
         self.news_items = []
         self.is_busy = False
@@ -214,7 +217,10 @@ class MCLauncherGUI:
         self.toggle_btn.pack(side="left", padx=(6, 8), pady=5)
 
         self.nav_buttons = {}
-        for tab_id, label in [("news", "News"), ("profiles", "Installations"), ("log", "Console"), ("settings", "Settings")]:
+        nav_items = [("news", "News"), ("profiles", "Installations"), ("log", "Console"), ("settings", "Settings")]
+        if self.dev_mode:
+            nav_items.append(("dev", "Dev"))
+        for tab_id, label in nav_items:
             btn = ctk.CTkButton(
                 nav_bar, text=label, width=80, height=28, corner_radius=8,
                 fg_color=NAV_BTN, hover_color=BG_INPUT, text_color=NAV_FG,
@@ -223,7 +229,6 @@ class MCLauncherGUI:
             )
             btn.pack(side="left", padx=3, pady=5)
             self.nav_buttons[tab_id] = btn
-
         # solid panel for buttonssssssssssssssssssss ugh
         self.center = tk.Frame(self.body, bg=BG_PANEL, padx=12, pady=10, highlightthickness=1, highlightbackground=BORDER)
 
@@ -237,6 +242,9 @@ class MCLauncherGUI:
             "log": self.console_tab,
             "settings": self.settings_tab,
         }
+        if self.dev_mode:
+            self.dev_tab = DevTab(self.center, self)
+            self.tabs["dev"] = self.dev_tab
         self.background.on_change = self.news_tab.refresh_glass
 
         self.dock.place(x=0, rely=1.0, anchor="sw", relwidth=1)
@@ -547,6 +555,13 @@ class MCLauncherGUI:
         if not ver_id:
             messagebox.showwarning("Select Version", "Pick an installed version first.")
             return
+        need = java_helper.missing_major(self.cfg["mc_dir"], ver_id, self.cfg)
+        if need and not messagebox.askyesno(
+            "Java needed",
+            f"{ver_id} needs Java {need}, which isn't installed.\n\n"
+            "Download it now? (about 50 MB, one time, saved inside the launcher's own folder)"
+        ):
+            return
         user = self.dock.user_var.get().strip() or self.cfg.get("username", "Anikthedev")
         self.cfg["username"] = user
         config_util.save_launcher_config(self.cfg)
@@ -564,6 +579,28 @@ class MCLauncherGUI:
         mc_dir = self.cfg["mc_dir"]
         ram = self.cfg.get("ram_gb", "4")
         jvm = java_helper.effective_jvm_args(self.cfg)
+
+        # download the Java this version needs, if it's missing
+        need = java_helper.missing_major(mc_dir, ver_id, self.cfg)
+        if need:
+            self.set_busy(True, f"Downloading Java {need}...")
+            self._begin_install()          # turns INSTALL into CANCEL
+            try:
+                java_installer.install(
+                    need, log_cb=self.log,
+                    progress_cb=lambda d, t: self.set_progress(d, t, f"Downloading Java {need}...")
+                )
+            except Exception as e:
+                if self.install_cancelled:
+                    msg = "Java download cancelled"
+                else:
+                    self.log(f"[Java] {e}")
+                    msg = "Java download failed, see Console"
+                self._end_install()
+                self.set_busy(False, msg)
+                return
+            self._end_install()
+
         java, note = java_helper.java_for_version(mc_dir, ver_id, self.cfg)
         self.log(f"[Java] {java} ({note})")
 

@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import messagebox, filedialog
 
 import customtkinter as ctk
-
+import webbrowser
 import mc_core
 import utils.configutils.configutil as config_util
 from helpers import java_helper
@@ -68,6 +68,8 @@ class SettingsTab(ctk.CTkFrame):
         self._button(row, "Browse...", self._browse_java, bold=True).pack(side="left", padx=(0, 6))
         self._button(row, "Auto", self._auto_java, width=60).pack(side="left", padx=(0, 6))
         self._button(row, "Test", self._test_java, width=60).pack(side="left")
+        self._button(row, "Get Java", lambda: webbrowser.open("https://adoptium.net/temurin/releases/"),
+                     width=80).pack(side="left", padx=(6, 0))
 
         # ---- wallpaper ----
         self._label(box, "Launcher Background Wallpaper:")
